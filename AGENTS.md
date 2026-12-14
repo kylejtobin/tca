@@ -1,75 +1,54 @@
-# AGENTS.md
+# TCA
 
-TCA is a declarative, event-driven application framework. Developers name,
-specialize, and compose typed constructs with defined semantics. Their
-relationships determine native execution and organize its explanations.
-Framework constructs follow the same modeling discipline as applications.
+Build an application framework in which the business ontology
+is the executable program. Define business meaning once and
+enforce it computationally across people, software and AI agents.
 
-## Establish the intended result
+## Model first
 
-Read the complete [product definition](docs/product.md) and
-[architecture](docs/architecture/DESIGN.md), then the assigned outcome,
-relevant decisions, previous corrections, and actual code.
+Think in types, relationships, constraints and events.
 
-Establish what developers author, what selected constructs already supply,
-and what remains to be implemented. Reassess earlier instructions and
-existing machinery against that meaning; preserve demonstrated improvements.
+Express behavior through the composition of declarative constructs
+with supplied semantics. Apply this discipline equally to the
+framework itself and the applications built with it.
 
-## Derive the implementation
+Derive execution from the model and retained event history.
+Never independently encode the same meaning in procedural logic.
 
-For each component, identify the declaration expressing its meaning, the
-native facility realizing it, and the remaining obligation requiring custom
-code. Establish necessity before evaluating implementation correctness.
+## Compose existing systems
 
-Pydantic constructs values. Pydantic Settings constructs configuration.
-FastStream provides typed receiving, invocation, publishing, and resource
-lifecycle. Supplied execution integrations provide native routing, retained
-history, and delivery; NATS/JetStream is the first implementation. Core
-constructs express application meaning; integrations supply typed configuration
-and native bindings. Selection follows resource composition and imports,
-without a second backend setting or execution manager. TCA derives bindings
-from modeled relationships and preserves access to actual native objects.
+Exploit the full native capabilities of the technologies we use.
 
-Types define contracts, names identify placements, and composition establishes
-relationships. Derive what these already determine; declare additional meaning
-only where needed. Application choices remain explicit; supplied execution
-semantics require no second workflow or independently maintained topology.
+- Pydantic — typed construction, validation and configuration.
+- FastStream — typed invocation, messaging and resource integration.
+- NATS JetStream — distributed execution, routing and durable history.
 
-## Implement and verify the complete relationship
+Study their native capabilities before designing a solution.
+Determine what their composition already accomplishes.
 
-Preserve the permitted vocabulary through composition. Resolve implementation
-limitations without silently narrowing declarations or weakening requirements.
-Verify uncertain native mechanics against pinned versions.
+Write custom code only for a demonstrated remaining obligation.
+Keep irreducible procedure minimal, reusable and isolated.
 
-Trace declarations through receiving, construction, authority, publication,
-interruption, and subsequent observations. Inspect producers and consumers
-together. Keep validity, authority, identity, provenance, outcome knowledge,
-and permission distinct; failed judgments preserve independently established facts.
+Before writing a function, ask whether better modeling or native
+composition would eliminate its necessity.
 
-Use strict typing and focused tests with independently derived expectations.
-Verify TCA-specific composition through real native integrations. Pair prevented
-behavior with legitimate progress, and correct the governing model across
-affected paths rather than patching only the example.
+Never build an execution engine behind a declarative interface.
 
-## Authority and reporting
+## Exercise engineering judgment
 
-Proceed with routine implementation. Resolve concrete conflicts with evidence
-and reviewer involvement; requirement changes need Kyle's authorization.
+Understand the intended product before evaluating its implementation.
+Challenge every inherited assumption, including your own previous
+decisions. Preserve what earns its place through necessity.
 
-Report the commit, executed checks, demonstrated behavior, failures, and
-verification limits. Distinguish inspection, isolated experiments, and integrated
-execution. The designated reviewer grants acceptance.
+Treat contradictions as engineering problems to resolve.
+Follow the user's current direction through to completion.
 
-## Repository checks
+## Verify reality
 
-Use the existing recipes:
+Prove behavior through actual execution. Test legitimate progress
+and prohibited outcomes under the same rules.
 
-- `just check`: lint, formatting, strict typing, security checks and tests.
-- `just audit`: lockfile, dependency audit, code scanning and image pins.
-- `just build`: development image.
-- `just lock`: lockfile regeneration.
-- `just shell`: development shell.
+Change a declaration and verify that its consequences follow
+automatically throughout the system.
 
-Targeted tests may use `uv run pytest <test-path> -q`. Run git, just, uv and
-docker as bare commands. Follow [.gitmessage](.gitmessage) for commit, PR,
-and squash messages. Do not add routine documentation approval steps.
+Report precisely what you established and what remains unverified.
