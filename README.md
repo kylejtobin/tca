@@ -12,7 +12,7 @@
 
 ---
 
-TCA is a Python framework in development for declarative, type-driven, event-sourced applications. Its design lets developers compose business types, events and activities into one executable model without writing handlers, startup code or a separate workflow.
+TCA is a Python framework in development for declarative, type-driven, event-sourced applications. Developers define business types, events and rules once. Independently deployed applications can use those definitions without handwritten handlers, startup code or a separate workflow.
 
 **The model that determines when an application may act should also explain why it acted.**
 
@@ -24,11 +24,11 @@ In TCA’s design, the developer declares that shipment requires a capture from 
 
 A shipment request received on Monday can survive a restart. When the capture arrives on Tuesday, another worker can continue from the retained events. If that worker loses the carrier’s reply, the outcome is unknown. Redelivery alone cannot authorize another shipment. Recovery depends on what the carrier can confirm or safely repeat.
 
-A developer or coding agent changes the prerequisite in one place. Reviewers can see which evidence will authorize future shipments, and earlier shipments remain explainable under the rule that governed them.
+When the rule changes, new requests require capture. Requests already accepted keep their governing rule across deployments. A reviewer can trace each decision to that rule and the events it used.
 
 ## How the architecture works
 
-An activity declares which event activates it, which inputs it needs, what to construct or compute, and which result event to publish. That result can activate the next activity. Framework authors use the same typed models to define the behavior these constructs supply.
+Payments and Fulfillment use the same capture event. The shipment request creates demand and the capture supplies evidence. Either can arrive first. TCA derives subscriptions from the inputs of the declared construction. The activity supplies the behavior needed to establish the result.
 
 - [Pydantic](https://pydantic.dev/docs/validation/latest/concepts/models/) constructs business values and typed results. [Pydantic Settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) constructs configuration from deployment values.
 - [FastStream](https://faststream.ag2.ai/latest/) supplies typed invocation, publishing, dependency injection and resource lifetimes.

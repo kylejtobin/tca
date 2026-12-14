@@ -2,26 +2,24 @@
 
 **Status:** Target product definition  
 **Owner:** Kyle Tobin  
-**Date:** October 31, 2026
+**Date:** December 13, 2026
 
 ## 1. Product definition
 
-TCA is a declarative, event-driven backend application framework for developers building business applications with rules, decisions, and external interactions. Developers name and compose business types and framework-provided application constructs into one executable application model.
+TCA is a declarative, event-sourced backend framework. Developers define business types, events and rules once and compose them into independently deployed applications. Each application runs the part of the business it serves.
 
-Each supplied construct defines its supported behavior. Developers specialize its types, constraints, and relationships to express their application. They do not author handlers, startup orchestration, or a separate workflow describing how those constructs execute.
+Teams can extend shared definitions as they discover new requirements. A change to a rule belongs in its definition. Each application can use the same facts for a different purpose without maintaining another version of those facts or the rule.
 
-An event establishes that information was received, work was requested, or a result was produced. Declared relationships determine which activity it activates and what that activity requires. Established results can activate subsequent work. The application can perform immediate work, await additional evidence, and continue across interruptions.
+Developers specialize supplied constructs through types, constraints and relationships. These determine what work is requested, which evidence justifies it and what result follows. Work can continue as evidence arrives, even across interruptions. Applications require no handwritten handlers, startup orchestration or separate workflow.
 
-Business meaning is commonly distributed across validation models, service methods, integration code, transport schemas, and documentation. TCA makes the composed application model authoritative for its business definitions and relationships, reducing the representations developers must reconcile when making a change.
-
-The primary customer is a developer building and maintaining business applications. Operators, integrators, reviewers, and coding agents use the same declared concepts to understand and inspect their behavior.
+The primary customer is the developer. People, software and AI agents can inspect the same definitions and recorded events that govern the work. All requests for action face the same authority and evidence requirements.
 
 ## 2. Goals and success measures
 
 | Goal | How success is evaluated |
 |---|---|
 | **Author complete applications through models** | Representative applications declare inputs, activities, outcomes, configuration requirements, and integrations without application-authored execution procedures. |
-| **Make business changes easier** | A change is made at its authoritative declaration without repeating business meaning in orchestration, interface, or transport code. |
+| **Make business changes easier** | Independently deployed applications reuse a definition. A policy change takes effect for new work without duplicate edits or silent changes to work already accepted. |
 | **Make execution trustworthy** | Work follows declared demand, evidence, authority, and policy; delayed evidence and recovery preserve the meaning of the intended work. |
 | **Make behavior understandable** | Developers can read declarations and explain activation, prerequisites, possible results, and waiting. Runtime explanations identify those same named components and their evidence. |
 | **Make the framework practical to adopt** | Developers complete representative tasks using familiar modeling, documentation, and examples without studying framework implementation. |
@@ -44,7 +42,7 @@ Vocabulary coverage and usability are tested through representative applications
 | Scenario | Required capability and observable acceptance |
 |---|---|
 | **Model a business decision** | A developer composes typed values, supported computations, conditions, and alternatives. Supplied evidence produces the appropriate outcome, with invalid and unresolved cases explained separately. |
-| **Activate work from an event** | A developer declares an event and its activity relationship. Received information or an established result activates the intended work without an application handler. |
+| **Act on shared events** | Two applications use the same recorded event in distinct roles. Evidence can arrive before or after a request. Only the intended work proceeds. |
 | **Perform an operation conditionally** | A developer selects the operation and declares its prerequisites. It remains withheld until justified; work needed to obtain evidence can proceed alongside independently justified work. |
 | **Use an external capability** | A developer composes a supplied integration with typed requests, possible reports, and business-subject relationships. Immediate and delayed reports satisfy the same requirements. Provider acknowledgement and business completion remain distinct. |
 | **Continue work over time** | An application waits and resumes without keeping the initiating connection or process alive. Necessary request information and completed work remain accounted for; uncertain external outcomes follow the capability's recovery contract. |
@@ -57,13 +55,13 @@ A business condition that does not hold, invalid information, missing evidence, 
 
 ## 5. Developer experience
 
-Developers begin with business concepts and use supplied constructs to name events, compose activities, select capabilities, and declare application-specific relationships. Business values and application constructs follow one consistent typed modeling discipline. Event-driven behavior is visible in those declarations.
+Developers import existing definitions and compose new ones from them. They select the activities, capabilities and resources each application operates.
 
-For example, an order-fulfillment application names payment confirmation, the evidence shipment requires, the shipping capability, and the fulfillment outcome. The developer declares their relationship once. The selected constructs already define how to receive confirmation, withhold unjustified shipment, and continue when evidence arrives.
+Payments records a capture. Fulfillment requires a shipment request and a capture from the designated processor for the same order. Either can arrive first. The capture alone never requests shipment. The resulting authorization identifies the request, capture and rule that justified it. A carrier report establishes what the carrier did.
 
 Types and composition determine relationships wherever possible. Developers provide information that cannot be inferred: trusted sources, occurrence identity, business-subject relationships, prerequisites, and meaningful evidence-selection or completion policies. They do not repeat delivery, continuation, or enforcement mechanisms already supplied by the constructs.
 
-Names identify application components, types define their contracts, and composition defines their relationships. Development feedback points to the relevant declaration and explains missing relationships or invalid constructions. Runtime explanations use those same names to show what happened, why work was justified, and what could advance an unresolved outcome.
+A developer can trace a decision from a rule to the exact facts used, or see what is still missing. People and agents can explore these relationships as a graph rebuilt from the definitions and recorded history.
 
 Consuming an integration means importing and composing its supplied constructs. Framework and extension authors implement reusable computations and provider protocols with explicit typed contracts. Application developers select and compose that behavior without implementing execution procedure.
 
@@ -73,10 +71,10 @@ Public examples show complete, recognizable applications and their observable be
 
 | Responsibility | Owner |
 |---|---|
-| Accurate business concepts, outcomes, application composition, and application-specific policy choices | Application developer |
+| Business definitions, rules and their uses in applications | Developers responsible for those definitions and applications |
 | Reusable construct semantics and their execution guarantees | TCA and extension authors |
 | Native execution of declarations, evidence handling, justified work, and continuation | TCA through its supported infrastructure |
-| Consistent interface projections and explanations using declared application concepts | TCA and relevant integrations |
+| Interface projections and explanations derived from shared definitions and history | TCA and relevant integrations |
 | Reusable computations and provider protocol implementations | Framework and extension authors |
 | Deployment values, credentials, infrastructure, and permission grants | Deployment operator |
 | Authoritative external data, resource constraints, and provider guarantees | The systems that own those resources |
@@ -89,7 +87,7 @@ The initial focus is developer-authored backend applications with meaningful bus
 
 ## 7. Open questions
 
-- Which representative applications best demonstrate value and expose gaps in vocabulary coverage?
+- Which additional business decisions expose gaps in the vocabulary or the cost of sharing definitions across teams?
 - What is the smallest useful adoption unit: a new application, one capability within an existing application, or both?
 - Which reusable capabilities must be supplied initially, and what extension experience makes additional providers practical?
 - Which declaration conventions make event relationships and policy choices easiest to understand with the least authoring effort?

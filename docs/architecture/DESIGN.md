@@ -1,11 +1,12 @@
 ```mermaid
 flowchart TB
-    WORLD["Developer-defined business types"]
+    WORLD["Shared business types, events and rules"]
     RUN["TCA application constructs with defined semantics"]
-    APP["Application: named events, activities, sources, capabilities, settings, and resources"]
+    APP["Application selects activities, sources and resources"]
 
-    WORLD -->|"Typed values"| APP
+    WORLD -->|"Imported definitions"| APP
     RUN -->|"Specialization and composition"| APP
+    WORLD -->|"Declared relationships"| GRAPH["Rebuildable ontology graph"]
 
     APP -->|"Settings requirements"| SETTINGS["Pydantic Settings: configuration construction"]
     ENV["Deployment values"] --> SETTINGS
@@ -22,8 +23,9 @@ flowchart TB
         PUBLISH -->|"Event with evidence basis"| NATS
     end
 
-    APP -.->|"Identity, subjects, permissions, commitment scope"| NATS
-    APP -.->|"Activation and resource relationships"| FAST
+    NATS -->|"Recorded occurrences and evidence"| GRAPH
+    APP -.->|"Derived subjects, permissions and commitment scope"| NATS
+    APP -.->|"Demand, evidence and resource bindings"| FAST
     APP -.->|"Construction and operation contracts"| BUILD
     APP -.->|"Result and evidence relationships"| PUBLISH
     SETTINGS -->|"Native resource configuration"| FAST
@@ -41,18 +43,17 @@ flowchart TB
 
 **Owner:** Kyle Tobin  
 **Status:** Architectural contract; public authoring specifications and native integrations must demonstrate the guarantees stated here. This document does not claim completed implementation.  
-**Date:** October 31, 2026  
+**Date:** December 13, 2026
+
 **Product:** [TCA Product Definition](../product.md)
 
-**A TCA application composes business types and framework constructs with defined execution semantics into one model whose named relationships determine its event-driven execution through Pydantic, FastStream, and supported execution integrations.**
+**Business definitions are independent of the applications that use them. TCA derives native execution from their composition and explanations from the same relationships and recorded events.**
 
 ## 1. Purpose and quality goals
 
-Developers build complete applications by naming, specializing, and composing supported types in a separate Python package that imports TCA. The constructs supply execution semantics; developers supply application-specific meaning and policy choices.
+Developers specialize reusable contracts and select which work each independently deployed application performs.
 
-Framework authors use the same modeling discipline to define those constructs and their native realization. World and run identify modeling responsibilities within one framework, not separate programs or distributions.
-
-A relationship has one authoritative declaration. Its native bindings and downstream projections derive from that declaration. The same names and relationships organize authoring, execution, and diagnostics.
+Framework authors use the same modeling discipline. World and run describe responsibilities within one framework.
 
 Quality goals are correct construction and commitment, consistent composition, localized changes, durable continuation, and understandable event-driven behavior. Developers must be able to explain activation, prerequisites, results, and waiting from their declarations.
 
@@ -60,7 +61,7 @@ Quality goals are correct construction and commitment, consistent composition, l
 
 - Events drive transformational application activity. Pure value construction does not require application execution.
 - Framework constructs define supported behavior through typed composition. Application authors specialize and compose them without handlers, registration scripts, or an imperative workflow encoded as configuration.
-- The application model determines topology. Native configurations and bindings are derived artifacts, not independently maintained application definitions.
+- Derive native bindings from shared definitions and their named uses. A change to one relationship requires no second edit to topology, orchestration or a graph schema.
 - Pydantic owns construction, FastStream supplies common receiving, invocation, publication, and lifecycle facilities, and the selected execution integration supplies native routing, retention, and delivery. Custom procedure fulfills only obligations their composition leaves unresolved.
 - Application-authored validators, arbitrary computed-property bodies, serializers, default factories, custom constructors or schema hooks, callbacks, handlers, and workflow functions are forbidden. Reusable operations and adapters have explicit typed contracts.
 - Framework and extension implementations must model their execution contracts. A typed interface over independently designed procedural orchestration does not meet this requirement.
@@ -80,28 +81,26 @@ TCA is one installable distribution, `type-construction`, with import namespace 
 
 Execution-model and integration modules follow concrete contracts. This structure requires no empty `engine`, `core`, or plugin subsystem.
 
-A developer's application is a separate installable Python package depending on `type-construction`. It owns its domain declarations, composes an `Application`, and exposes that runnable declaration through TCA's application contract. TCA supplies one reusable launch path for those declarations; application packages supply no startup orchestration or FastStream registration code.
+An application is an installable Python package depending on `type-construction`. It imports business definitions, selects activities and resources, and exposes an `Application` to the shared launcher. Other applications can import the same definitions without importing that application or starting its runtime.
 
 | Participant | Responsibility |
 |---|---|
-| Application developer | Domain meaning, named application composition, and explicit identity, evidence, authority, and lifecycle choices not determined by the selected constructs. |
+| Developer | Shared business contracts and rules, named uses, and identity, evidence, authority and lifecycle choices left open by composition. |
 | Framework and extension author | Reusable construct semantics, supported composition, operations and integrations, and minimal native realization. |
 | Deployment operator | Configuration values, credentials, infrastructure, and native permission grants. |
 | External system | Its authoritative data, transactions, permissions, and effect guarantees. |
 
 HTTP, CLI, direct calls, and message interfaces admit events and expose results through the same declared activity. They do not introduce another business execution path. Business value definitions remain independent of settings loading, messaging, and persistence.
 
-## 4. Solution strategy: composition determines execution
+## 4. Solution strategy: construction determines execution
 
-A type defines a construct's contract. Its name and placement identify an application component. Specialization supplies business types, constraints, and policy choices; composition establishes relationships among components.
+A construction or typed operation specifies its operands once. The declared event relationships on those operands determine what can supply them. An `Activity` supplies execution semantics. Developers specify any remaining choices about demand, authority, selection and outcome. It never repeats an operand list already determined by composition.
 
-An `Event` records an establishment. An `Activity` connects an activating event to required inputs, a supported construction or operation, and its result event. Activation does not prove that all inputs are available or that external work is authorized. A result can supply evidence or activate further declared activity.
+For example, shipment authorization requires a shipment request and an admitted payment capture for the same order. The request creates demand. The capture supplies evidence. Either arrival can enable construction. The order correlates the inputs, while the request identifies the work. Two requests for the same order remain distinct.
 
-Composition determines connections wherever unambiguous. Otherwise, a typed relationship identifies the supplying occurrence or projection and its selection policy. Equal Python types do not choose suppliers. Relationships already established structurally require no second reference or registration.
+A named field identifies a role. Where composition leaves the supplier ambiguous, declare the supplying occurrence or projection and its selection policy. Matching types alone cannot choose a supplier. Only explicitly addressed events and members create messaging relationships.
 
-Pydantic constructs values; FastStream invokes derived receiving and publishing bindings; the selected execution integration routes and retains events through its native facilities. Each binding identifies its source declaration, native guarantee, and remaining framework obligation. Neither application nor integration maintains another execution graph.
-
-Application policies specify meaningful choices, including evidence selection, completion, and external recovery. Their enforcement follows the selected construct contracts. Applications do not describe retrieval loops, delivery tracking, commitment algorithms, or recovery algorithms.
+TCA derives FastStream bindings for the events that can advance the construction. Pydantic constructs the typed values. The execution integration routes and retains the events. A result may supply evidence or request further work.
 
 ## 5. Modeling contracts and building blocks
 
@@ -133,8 +132,8 @@ TCA supplies the following specialized model contracts. Developers name, special
 | Construct | Application declaration | Supplied contract |
 |---|---|---|
 | `Event` | A named kind of received information, requested work, decision, or result, with typed content and occurrence context. | Preserves content, identity, source, and retained establishment. A request establishes that work was requested, not that it completed. |
-| `Activity` | An activating event, typed input requirements, a supported construction or operation, and a result event. | Invokes justified work, handles unavailable evidence, and retains results under the evidence and commitment rules. No application handler body. |
-| `Application` | One composition of named events, activities, integrations, settings, and resources. | Uses shared native startup to realize the resources and bindings required by its composition; diagnostics identify those same declarations. |
+| `Activity` | A construction or typed operation, its demand and any supply or result choices left open by composition. | Derives the relevant event bindings, invokes justified work and retains the result with its actual inputs. |
+| `Application` | Named uses of shared definitions, activities, integrations, settings and resources. | Starts selected bindings and resources. Placement preserves the identity of the shared definitions. |
 | `Source` | An authoritative entry point for specified events through a supplied integration. | Applies the integration's receiving and source-admission contract under deployment-granted permissions. A declaration alone grants no authority. |
 | `Capability` | A provider-specific interaction with typed requests and reports. | Specializes activity for external work: retained authorization, provider invocation, distinct report alternatives, and the provider's recovery contract. |
 | `Settings` | Typed configuration requirements and permitted declarative defaults. | Uses native Pydantic Settings sources, precedence, parsing, defaults, and validation while preserving required model guarantees. No separate configuration loader. |
@@ -146,19 +145,19 @@ A provider construct supplies the source, capability, settings, and resource rel
 
 Reusable computations are named typed operations selected within compositions. Their supported operand and result contracts do not admit arbitrary application function bodies.
 
-Additional meaning is expressed as typed relationships: identity and scope, shared supply or resources, evidence selection, membership and completion, authority, and lifecycle. These govern the particular placement or occurrence, not every use of a business class. Native field metadata can express field-level relationships without replacing application structure with a metadata interpreter.
+Typed relationships express identity, scope, shared supply, selection, membership, completion, authority and lifecycle where needed. A policy on one use does not alter every use of its type.
 
 Retained establishments, justification, and execution diagnostics are framework-owned typed facts using the same model discipline. Developers do not author bookkeeping declarations for them.
 
-These constructs are authoring types. Their application placements establish native receiving, construction, and publication relationships; a named activity does not require a TCA-owned runtime service or runner. Concrete Python definitions must specify typed parameters, composition rules, inherited guarantees, and necessary application choices. Their native binding targets are specified in section 5.4; streams, subscriptions, durable consumers, and worker delivery groups derive from those relationships. No public `Queue` declaration is required.
+Bindings derive stream coverage, subscriptions, durable consumers and worker delivery groups from these relationships. No application queue declaration or separate activity runner is required.
 
 ### 5.3 Naming and identity are modeling contracts
 
-The application model supplies a canonical declaration location for each component. Names identify declarations; they do not encode execution instructions. Runtime identity completes the location within its execution scope, including member keys where independently supplied membership requires them.
+Shared contracts have stable identities and revisions across deployments. Import aliases and local placement names identify uses without renaming the shared contract. Each event occurrence retains its own identity and source. Multiple applications can cite the same occurrence without republishing it.
 
 The naming contract must preserve the following distinctions in every native projection:
 
-- The same type at two declaration locations represents two roles.
+- Two placements of a type identify two roles. Moving or renaming a use must preserve the identity of its supplier.
 - Explicitly shared supply refers to the same occurrence; equal types or values do not establish sharing.
 - Sum alternatives use declared discriminator values, not class names or annotation positions.
 - Embedded collections and mappings remain parts of their containing value. Independent member addressing follows an explicit occurrence/membership relationship.
@@ -192,7 +191,7 @@ NATS/JetStream is the first concrete execution integration. The remainder of thi
 |---|---|
 | Configuration and resource use | Pydantic Settings constructs configuration; native `NatsBroker` objects and FastStream/integration lifecycles establish connections, injection, and cleanup. |
 | Event receipt and source admission | `NatsBroker.subscriber(...)` registers a framework-owned typed receiving function on the derived subject. TCA applies the declared admission contract while preserving source and occurrence context. |
-| Activity activation, construction, and result | FastStream invokes a framework-owned binding function that connects typed receiving to native Pydantic construction or a supported typed operation, then to `NatsBroker.publisher(...)` or native broker publication. |
+| Construction and result | A framework-owned FastStream binding supplies typed operands to Pydantic or the selected operation and publishes the derived result through the native broker. |
 | Retention and delivery | FastStream's `JStream` and native nats-py `ConsumerConfig` describe the required stream coverage, consumer delivery, and acknowledgement behavior. |
 | Authority and commitment | Derived native permission configuration and publication conditions enforce the modeled boundaries under operator-granted permissions and section 8's guarantees. |
 
@@ -228,21 +227,21 @@ A minimally configured application with no domain events or activities can conne
 
 Startup enables event processing; it does not itself pursue business outcomes. The same launch path handles applications with different declarations without application-specific startup branches.
 
-### 6.2 An event activates an activity and establishes a result
+### 6.2 An event enables construction
 
-The selected execution integration delivers an event through the derived native FastStream subscription. Native Pydantic receiving constructs the declared content while the binding preserves occurrence and source context. External events undergo the selected source's admission contract. FastStream invokes the framework-owned binding for the declared activity; application developers supply no receiving or processing function.
+FastStream receives the event through the derived subscription. Pydantic constructs its content. The binding preserves source and occurrence context and applies the declared admission checks, including agreement between payload and address.
 
-The activity contract identifies activation, typed operands, and result. A request or demand activates work through an event. An activating event can supply inputs directly; additional evidence follows declared supply and selection relationships.
+The binding identifies affected requests through the declared correlation. It selects admitted operands under the rule governing each request. Evidence only creates demand where the declaration says so.
 
-When the required evidence and authority are established, Pydantic constructs the composition or a supported operation consumes typed operands and constructs its result. Internal assembly preserves receiving aliases without serializing and reloading constituents.
+Pydantic constructs the result from the established typed operands, directly or through the selected operation. Internal assembly preserves receiving aliases without serializing and reloading constituents.
 
-The result is published under its declared identity, evidence basis, and commitment conditions. It can supply or activate subsequent activity. Acknowledgement follows the retained processing result, not merely successful receipt.
+Confirm retained publication of a required result and its basis before acknowledging the delivery. An uncertain publication requires checking the retained occurrence and basis before retrying.
 
 ### 6.3 Evidence arrives over time
 
-An activity without required evidence remains unestablished. Its declared relationships and retained operands express availability; no half-constructed object or pending table duplicates that information.
+When evidence is missing, acknowledge the input only after checking history through the triggering event, preserving the inputs and ensuring durable delivery of every later event that can enable the work. An incomplete read or a failed publication cannot establish that work is waiting.
 
-A relevant subsequent event permits another attempt through the same derived bindings. Native consumers and retained history preserve discoverability across interruption. A retry recognizes an existing establishment from retained identity and basis instead of creating another authorization.
+After interruption a replacement worker must find the request and its evidence in either arrival order. Recognize an existing result by identity and basis. Waiting requires no half-constructed object or separate pending-work database.
 
 ### 6.4 A capability invokes an external provider
 
@@ -264,7 +263,7 @@ An integration determines its resource configuration, owner, use, and lifetime. 
 
 Resource ownership is scoped to an application runtime. Uses of the same declared resource within that runtime share its native instance; equal types or configuration values do not establish sharing. Separate runtimes own separate native clients. Replicas of the same logical application preserve the logical topology identities derived from its declarations, including stream and consumer identities in NATS. Where composition or the native broker context determines the resource association, applications declare no additional reference.
 
-Application relationships determine logical addresses, delivery relationships, retained history, and commitment scope. For NATS, these project to subjects, stream coverage, and durable consumer identity. Deployment supplies native replication and placement settings through `JStream` and `ConsumerConfig`; consumer state inherits stream replication by default. Native creation and binding preserve configured retention and replication and existing consumer progress. NATS/JetStream owns clustering, replication, and leader election.
+The integration derives subjects, stream coverage and durable consumers from the selected relationships. Deployment supplies replication and placement through `JStream` and `ConsumerConfig`. Consumer state inherits stream replication by default. Preserve retention, replication and progress when binding existing resources. NATS owns clustering and leader election.
 
 Execution integrations require verified encryption, authenticated application identity, and deployment-granted least-privilege permissions. Native security facilities enforce these guarantees; application credentials confer no provisioning authority unless explicitly granted. Configuration models hold deployment references to secrets and trust material, not credential contents in ordinary values or URLs. No plaintext fallback or certificate-verification bypass is exposed.
 
@@ -310,11 +309,11 @@ The execution integration retains facts needed for continuation and explanation 
 
 Declared supply and retained justification are the same relationship before and after execution. The retained basis records the consumer operand, supplying occurrence, integration-specific retained evidence identity, and any projection actually consumed. NATS represents retained evidence identity using stream and sequence; those fields are not a universal event representation. Headers may assist routing but are not the sole authority for justification.
 
-A changed value is a new establishment. For replaceable or evolving evidence, publication must protect the basis against every change that could invalidate it, including authority/lifecycle changes and arrivals affecting omission or membership.
+An immutable observation can be used independently when later facts cannot invalidate the conclusion. Enforce uniqueness at the destination when only one result is permitted. A capture remains a fact even if permission to ship changes.
 
-The integration must enforce commitment against changes across the complete declared scope using demonstrated native facilities. The following is the NATS realization, not a universal transport algorithm.
+For a revocable decision, the responsible authority must check every invalidating change atomically with commitment, including changes to selection, omission, membership and lifecycle. Require an enforceable grant from the owner of an external condition or withhold the decision. A copied observation cannot lock the upstream resource.
 
-Use a covering subject filter within one stream, including the publication destination. Capture stream boundary `S` before reading; retrieve policy-selected evidence and the scope watermark `W` as of that same boundary. Publish with `Nats-Expected-Last-Subject-Sequence: W` and `Nats-Expected-Last-Subject-Sequence-Subject` set to the covering filter. A stream-wide scope uses `Nats-Expected-Last-Sequence: S`. A conflict requires refreshed evidence and reconsideration.
+For NATS, use a covering subject filter within one stream, including the publication destination. Capture stream boundary `S` before reading. Retrieve policy-selected evidence and the scope watermark `W` as of that same boundary. Publish with `Nats-Expected-Last-Subject-Sequence: W` and `Nats-Expected-Last-Subject-Sequence-Subject` set to the covering filter. A stream-wide scope uses `Nats-Expected-Last-Sequence: S`. A conflict requires refreshed evidence and reconsideration.
 
 Nesting alone does not establish coverage: suppliers outside a subtree can invalidate its consumer. A wider scope can cause false conflicts but must not admit stale work. Evidence from another stream requires explicit retained admission into the commitment scope; this does not create an upstream transaction.
 
@@ -332,21 +331,21 @@ Runtime-relative deadlines use the selected integration's authoritative recordin
 
 ### 8.5 Evolution and explanations
 
-Retained work identifies the declarations, required configuration, operation contracts, and executable dependencies that established its meaning. Derived identity detects change; it does not alone establish incompatibility. Schema equality does not establish executable equivalence.
+The admitting authority binds the governing rule revision to each accepted request. Preserve the declarations, relevant configuration, operations and executable dependencies needed to interpret it. Schema equality alone cannot establish equivalent behavior.
 
-New deployments cannot silently reinterpret established work. A renamed declaration is not automatically the same occurrence merely because its value schema is unchanged. Every affected native projection must preserve the declared identity/compatibility decision.
+Existing work continues under its accepted terms unless explicitly migrated. Verify actual native filters and delivery state before enabling a binding. A reused durable name cannot prove filter compatibility. A changed binding must preserve earlier work and prevent replay under the wrong rule, even with separate consumers.
 
-Authoring diagnostics and runtime explanations identify the same named application components and relationships. Retained facts explain triggering events, consumed evidence, authority, results, failures, and legitimate next progress. Native transport details remain traceable to those declarations.
+Project the ontology from the declarations and recorded events. A required operand becomes a link to the actual supplying occurrence and projection in each decision. People, software and agents can trace inputs, authority, outcomes, failures and missing evidence. Rebuild this view from source history. Editing a graph cannot establish facts or grant permission.
 
 ## 9. Consequential decisions
 
 | Decision | Architectural consequence |
 |---|---|
 | One modeling discipline for framework and applications | Framework constructs define execution semantics through typed composition and native facilities. |
-| Named event-driven application constructs | Developers understand and compose events and activities; they do not supply handlers or configuration-level execution algorithms. |
-| One authoritative topology and vocabulary | Identity and relationships determine native bindings and organize both authoring and runtime explanations. |
+| Construction determines execution | A change to a required event changes the corresponding receiving, construction and publication bindings without a second workflow. |
+| Shared definitions and local roles | Different applications can use one occurrence in distinct roles and explain their decisions from the same history. |
 | Retained events justify work and continuation | Execution preserves declared demand, evidence, authority, and external effect boundaries. |
-| A developer-owned application package | Developers own application meaning and policy choices; supplied constructs own their execution guarantees. |
+| Independently deployed applications | Each package selects the work it operates and imports the definitions it needs. |
 | One framework distribution | `type-construction` exports value foundations and application constructs; internal modules preserve dependency boundaries. |
 | Execution integrations through typed composition | FastStream's common facilities and integration-specific native bindings realize shared contracts. NATS/JetStream is the first implementation; provider representations remain within its boundary. |
 | Shared native startup | One launch path configures native facilities and bindings, supports an empty application, and uses native lifecycle management. |
@@ -358,19 +357,19 @@ Authoring diagnostics and runtime explanations identify the same named applicati
 |---|---|
 | Start an empty application with valid configuration | The shared launch path connects through the selected integration without domain activity or speculative domain messaging resources; NATS is the initial verification target. |
 | Run a declared event-to-result relationship with ENV configuration | The same launch path establishes native receiving, Pydantic construction, and retained publication without application handlers, boot callbacks, or duplicate wiring. |
-| Run differently composed applications | Their declarations determine native bindings through the same startup implementation, without application-specific startup branches. |
+| Payments and Fulfillment run independently | Both use the same capture occurrence. Either arrival order and a restart yield one justified decision per eligible request. A different order, untrusted source or capture alone cannot authorize it. |
 | Invalid required settings | Construction fails before dependent resources or activity begin, identifying the setting. |
 | Read an application declaration | A developer explains activating events, input requirements, possible results, and waiting using its declared names and relationships. |
 | Compose supported value and application types | Contracts survive nesting, named roots, alternatives, repeated placements, and explicit sharing. |
-| Change an event or activity relationship | All affected native bindings, including subscriptions, publication targets, stream/consumer configuration, permissions, and diagnostics, follow the authoritative declaration without another wiring edit; retained work preserves its declared meaning. |
+| Replace authorization with capture as a prerequisite | New work requires capture. Outstanding requests retain their earlier terms. Actual subscriptions, publications, permissions and diagnostics follow the declarations across deployment and replay. |
 | Add an ordinary nested business field | Native value construction reflects the field; messaging topology gains no address or resource unless an explicit event or membership relationship requires it. |
 | Inspect execution and native topology | Events, activity attempts, subject addresses, subscriptions, publication targets, stream filters, consumer configuration, and permissions trace to the same declarations and occurrence identities. |
 | Compose a supplied provider integration | Its source, capability, settings, and resource contracts compose without an application-authored adapter or workflow. |
 | Compose a supported execution integration | Its resource relationships select native bindings without a second backend setting; provider-specific configuration and retained evidence identities preserve the shared guarantees. |
 | Connect to secured infrastructure | Trusted, authenticated connections and authorized operations succeed; invalid trust, identity, and forbidden operations fail without plaintext fallback or prohibited effects. |
-| Add a native system projection | It preserves modeled identities and relationships without creating another application definition. |
+| Rebuild the graph | A decision links to its governing revision and exact evidence after rebuild, without a second mapping or replaying any effect. |
 | Missing, malformed, or negative evidence | Waiting, receiving failure, consumer failure, and valid negative alternatives remain distinguishable. |
-| Race evidence changes against publication | Stale establishment is rejected; legitimate work succeeds after refresh. |
+| Race a cancellation against publication | A cancellation committed first blocks stale authorization. A competing worker cannot duplicate the result. Independent eligible requests still progress. |
 | Interrupt after publication before acknowledgement | Retained progress is recognized without duplicate authorization. |
 | Replace a process or configuration source | Native resources are recreated while retained business meaning and execution relationships remain intact. |
 | Scale workers and fail over a NATS broker | Unchanged declarations run across multiple workers against replicated JetStream. After a worker stops and a broker leader fails while quorum remains, surviving or replacement workers continue through the same durable consumers and retained facts, preserving occurrence identity and commitment conditions; input acknowledgement still follows retained result publication. |
@@ -380,8 +379,6 @@ Acceptance uses public declarations and real native integrations. Handwritten te
 ## 11. Unresolved specifications and verification limits
 
 Remaining authoring specifications define concrete Python specialization/composition syntax, necessary declaration references and address encoding, and the notation for exposing and selecting an application declaration at launch. These choices must preserve the established relationships and native binding targets. They do not reopen ownership of execution or require a separate execution system.
-
-Model-only authoring, supplied construct semantics, one authoritative topology, shared native startup, empty-application behavior, native binding targets, topology granularity, native settings, unified packaging, and import-based extensions are settled. Derive remaining choices from application meaning and native capabilities; missing details cannot justify implementation-specific restrictions or speculative machinery.
 
 Each execution integration must demonstrate the shared guarantees against its native semantics. Replica freshness, retrieval pagination, atomic publication, and external recovery require evidence against the selected versions and deployment configuration. Source inspection, isolated experiments, and single-node runs establish only their demonstrated scope.
 
@@ -394,9 +391,9 @@ Implementation evidence and delivery planning belong in separate artifacts.
 | Value type | A business value contract expressed using the permitted native modeling forms. |
 | World operation | A reusable computation with typed operands and constructed results. |
 | Application construct | A framework model with defined execution semantics, specialized and composed by developers. |
-| Application | The runnable composition of business types and application constructs. |
+| Application | A deployable selection of work and resources using shared business definitions. |
 | Event | A typed establishment that information was received, work was requested, or a result was produced. |
-| Activity | A declared reaction connecting activation, input requirements, supported work, and result events. |
+| Activity | The supplied semantics for establishing a result from declared demand, construction and evidence. |
 | Source | An authoritative event entry point governed by receiving and admission contracts. |
 | Capability | An external interaction with typed requests/reports and provider-specific effect and recovery guarantees. |
 | Settings | Typed configuration constructed from native Pydantic Settings sources. |
