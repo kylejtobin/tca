@@ -4,7 +4,7 @@
 <p align="center"><strong>Make the business model executable.</strong></p>
 
 <p align="center">
-<a href="#construction-current-status"><img src="https://img.shields.io/badge/Status-Under%20Construction-F59E0B?style=flat-square&labelColor=0d1117" alt="Status: Under Construction"></a>
+<a href="#what-runs-today"><img src="https://img.shields.io/badge/Status-Pre--alpha-F59E0B?style=flat-square&labelColor=0d1117" alt="Status: Pre-alpha"></a>
 <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.14%2B-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=0d1117" alt="Python 3.14+"></a>
 <a href="https://docs.pydantic.dev/"><img src="https://img.shields.io/badge/Pydantic-v2-E92063?style=flat-square&logo=pydantic&logoColor=white&labelColor=0d1117" alt="Pydantic v2"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-22D3EE?style=flat-square&labelColor=0d1117" alt="License: Apache 2.0"></a>
@@ -12,61 +12,61 @@
 
 ---
 
-TCA is a declarative, event-driven backend application framework under development. Developers name, specialize, and compose business types and supplied application constructs into one executable application model.
+TCA is a Python framework in development for declarative, type-driven, event-sourced applications. Its design lets developers compose business types, events and activities into one executable model without writing handlers, startup code or a separate workflow.
 
-The supplied constructs define their execution semantics. Developers declare application-specific meaning and relationships without writing handlers, startup orchestration, or a separate workflow. Those relationships determine native execution through Pydantic, FastStream, and NATS/JetStream.
+**The model that determines when an application may act should also explain why it acted.**
 
-**When the business changes, change the model. Execution follows from its declarations.**
+## What justified shipping this order?
 
-## The work we want to remove
+Suppose a merchant changes its policy from shipping when a payment is *authorized* to shipping when it is *captured*. Both events can carry the same order ID and amount. Both can be valid. Only the capture satisfies the new rule.
 
-A business rule rarely lives in one place. It appears in a model, then again in service methods, SQL transformations, integration mappings, pipelines, or workflow code. Changing the rule means finding and updating the implementations that give it effect.
+In TCA’s design, the developer declares that shipment requires a capture from the designated payment processor for the same order. Before execution, that relationship tells you what evidence is required. After execution, the retained shipment authorization identifies the exact shipment request and payment capture that justified it.
 
-TCA makes those relationships executable. A condition, the evidence that establishes it, and the operation it permits belong to the same declared program.
+A shipment request received on Monday can survive a restart. When the capture arrives on Tuesday, another worker can continue from the retained events. If that worker loses the carrier’s reply, the outcome is unknown. Redelivery alone cannot authorize another shipment. Recovery depends on what the carrier can confirm or safely repeat.
 
-For an order that ships only after payment, the application names payment confirmation, shipment prerequisites, and the shipping capability. The selected constructs supply receiving, waiting, and justified execution behavior; the developer composes their application-specific relationships.
+A developer or coding agent changes the prerequisite in one place. Reviewers can see which evidence will authorize future shipments, and earlier shipments remain explainable under the rule that governed them.
 
-Database queries and external calls still happen through reusable capabilities. The work removed is the application-specific procedure that repeatedly translates business meaning into those operations.
+## How the architecture works
 
-## What this changes for agents
+An activity declares which event activates it, which inputs it needs, what to construct or compute, and which result event to publish. That result can activate the next activity. Framework authors use the same typed models to define the behavior these constructs supply.
 
-An agent maintaining conventional software must keep the implementation faithful to a business description. With TCA, the agent changes the executable model itself.
+- [Pydantic](https://pydantic.dev/docs/validation/latest/concepts/models/) constructs business values and typed results. [Pydantic Settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) constructs configuration from deployment values.
+- [FastStream](https://faststream.ag2.ai/latest/) supplies typed invocation, publishing, dependency injection and resource lifetimes.
+- In the first integration, [NATS](https://docs.nats.io/concepts/subjects) routes events by subject. [JetStream](https://docs.nats.io/concepts/jetstream) streams use `LimitsPolicy` to retain the event history independently of acknowledgements. Durable consumers track delivery for each activity.
 
-Declared constraints govern which values can construct. Explicit prerequisites govern which operations can run. Execution retains the evidence that explains why an action was justified.
+TCA derives the native bindings from the model’s named relationships. Change the event that activates an activity and its subscription follows. Add a postal code to an address and its Pydantic schema changes without creating a new NATS subject.
 
-This gives humans and agents the same application model to inspect, change, and test. Review still establishes whether the model expresses the right business requirements; the framework enforces the relationships that were actually declared.
+## What runs today
 
-## Typed composition and native execution
+The [Python package](packages/python/type-construction/README.md) provides typed values, settings, runtime-owned resources and a secured NATS binding. The shared application launcher and execution of declared events and activities are still in development.
 
-Business values and framework application constructs follow one bounded modeling discipline. Pydantic constructs values, Pydantic Settings constructs configuration, FastStream supplies typed invocation and resource lifecycle, and NATS/JetStream supplies routing, retained history, and delivery.
+This is the complete settings declaration from the [acceptance test](packages/python/type-construction/tests/type_construction/acceptance/test_secured_foundation.py).
 
-TCA derives native bindings from named application relationships. The same declarations govern activation, required evidence, results, continuation, and execution explanations. Framework constructs supply their semantics through modeled composition and native facilities.
+```python
+from pydantic_settings import SettingsConfigDict
 
-<a id="construction-current-status"></a>
-## 🚧 Current status
+from type_construction import Settings
+from type_construction.nats import NatsResource
 
-TCA is in active architectural development and implementation. **There is not yet a working product ready to install and evaluate.**
 
-The single `type-construction` distribution currently exports the configuration-only
-Pydantic bases `Model` and `Root` from `type_construction`. Application constructs
-and native execution integrations are not yet implemented.
+class OrdersSettings(Settings):
+    model_config = SettingsConfigDict(env_prefix="ORDERS_")
 
-The product and architecture documents describe that design and its required behavior. They are the best starting point for understanding and assessing the project.
+    broker: NatsResource
+    edge: NatsResource
+```
 
-| Read | What it explains |
-|---|---|
-| [Product definition](docs/product.md) | The developer experience, capabilities, scope, and intended value |
-| [Architecture design](docs/architecture/DESIGN.md) | The declarative foundation and Pydantic, FastStream, and NATS/JetStream responsibilities |
+The same type serves two distinct roles. Deployment supplies a TLS-first TCP endpoint for `broker` and a secure WebSocket endpoint for `edge`. The [NATS binding](packages/python/type-construction/src/type_construction/nats.py) registers two native `NatsBroker` instances with one FastStream runtime. The test starts FastStream, sends a message through each broker and checks the transport on each injected client.
 
-## Development infrastructure
+### Run the acceptance test
 
-The Compose stack has two services: `dev` for TCA development and `nats` with JetStream enabled. A named volume retains NATS data across container replacement. NATS is available at `nats://nats:4222` within the stack and `nats://localhost:4222` from the host.
+The test generates disposable credentials and starts its own JetStream-enabled NATS server. From the repository root, use Python 3.14+, uv, OpenSSL and a running Docker daemon.
 
-## 🚧 Roadmap
+```sh
+uv sync --locked --all-packages --extra nats
+uv run --all-packages --extra nats pytest -q packages/python/type-construction/tests/type_construction/acceptance
+```
 
-The [outcome roadmap](docs/plan/ROADMAP.md) records current priorities. The
-[task board](docs/plan/TASKS.md) tracks execution work.
+With Docker Compose available, `uv run just check` runs the full suite. The [connection tests](packages/python/type-construction/tests/type_construction/integration/test_secured_connection.py) also show NATS refusing unauthorized stream creation while permitted operations continue, and a client reconnecting securely after a server restart.
 
-## License
-
-[Apache License 2.0](LICENSE), for the whole repository, agent instructions and skills included.
+[Product definition](docs/product.md) · [Architecture](docs/architecture/DESIGN.md) · [Roadmap](docs/plan/ROADMAP.md) · [Tasks](docs/plan/TASKS.md) · [Apache 2.0 license](LICENSE)

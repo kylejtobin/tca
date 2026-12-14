@@ -1,107 +1,80 @@
 # type-construction
 
-TCA is a declarative, event-driven application framework under development.
+The Python package for [Type Construction Architecture](https://github.com/kylejtobin/tca), a framework for building event-sourced applications from typed models.
 
-The package exports two configuration-only Pydantic value bases, a configuration
-base and the shared resource contract:
+**Pre-alpha.** The package implements value construction, settings, resource binding and the first NATS integration. The shared application launcher and execution of declared events and activities are still in development.
+
+## Values and configuration
 
 ```python
 from type_construction import Model, Resource, Root, Settings
 ```
 
-`Model` extends `BaseModel`; `Root[T]` extends `RootModel[T]`. Both enable
-`validate_default=True` and `frozen=True` without overriding native construction.
+`Model` extends Pydantic’s `BaseModel` for records. `Root[T]` extends `RootModel[T]` for named values that keep their native JSON shape. Both set `validate_default=True` and `frozen=True`. Pydantic handles construction, validation and serialization.
 
-`Settings` extends `pydantic_settings.BaseSettings` with the same guarantees,
-nested environment variables delimited by `__`, and `hide_input_in_errors=True`,
-because a rejected deployment value may itself be a secret. Applications
-specialize it with typed fields and compose integration-supplied contracts as
-nested fields. The application's settings class is the acquisition boundary:
-native Pydantic Settings acquires every requirement in its documented order:
-initialization values, environment, configured dotenv, configured secret files,
-then defaults.
+`Settings` extends `pydantic_settings.BaseSettings` with the same guarantees. Constructing the application’s settings class reads deployment values. Initialization arguments take precedence over environment variables, then configured dotenv files, configured secret files and defaults. A double underscore (`__`) separates nested fields in environment variables.
 
-`Resource[Native]` is the configuration of an integration resource whose
-realization yields a native object of type `Native`. An execution integration
-specializes it with typed configuration and implements `bind(owner)`, which
-realizes one resource placement in one FastStream runtime and returns the actual
-native object. Application authors declare the supplied specializations as
-settings fields; they do not call `bind`. Each call realizes a separate
-placement: uses of one placement share its native object, equal configuration
-realized again yields a distinct object, and separate runtimes own separate
-objects. Live objects are never model fields and are never serialized.
+`Resource[Native]` describes a resource that an integration binds to a FastStream runtime. The type parameter identifies the live object the binding returns. The settings model holds configuration and file references. The runtime owns the live object.
 
-`type_construction.diagnostics` supplies `Problem` and `problems(error)`, the
-framework's typed projection of a Pydantic `ValidationError` to locations, kinds
-and messages. It omits the rejected inputs and the native exception context,
-which Pydantic's default `errors()` includes.
+## Declare a NATS resource
 
-The core imports without the NATS client. The NATS execution integration is
-`type_construction.nats` and requires the `nats` installation extra:
-`type-construction[nats]`, which installs `faststream[nats]` and
-`nats-py[aiohttp,nkeys]`.
+The core imports without the NATS client. Selecting `type-construction[nats]` adds `faststream[nats]` and `nats-py[aiohttp,nkeys]`. The integration exports its types from `type_construction.nats`.
 
 ```python
-from type_construction.nats import NatsConnection, NatsResource
+from pydantic_settings import SettingsConfigDict
+
+from type_construction import Settings
+from type_construction.nats import NatsResource
+
+
+class OrdersSettings(Settings):
+    model_config = SettingsConfigDict(env_prefix="ORDERS_")
+
+    broker: NatsResource
 ```
 
-`NatsConnection` is the connection contract the native client consumes. `servers`
-is a discriminated sum of two secured pool alternatives selected by the required
-`transport` field: `TcpPool` (`"tcp"`) holds `TcpServers`, a nonempty collection of
-`TcpUrl` values with the `tls` scheme, and `WebSocketPool` (`"websocket"`) holds
-`WebSocketServers`, a nonempty collection of `WebSocketUrl` values with the `wss`
-scheme. Every URL is a native `AnyUrl` refined by `WithoutCredentials`: a URL
-carrying a username, token or password is rejected at construction, and the
-rejected value is hidden from the displayed error. `credentials` references the
-deployment's native NATS `.creds` file and `certificate_authority` references the
-PEM bundle the client trusts; both are paths to existing files, and their contents
-never enter model values, representations, serialization or validation errors.
-Deployment supplies the selected alternative and the references, for example
-`ORDERS_NATS__SERVERS='{"transport":"tcp","urls":["tls://nats:4222"]}'`,
-`ORDERS_NATS__CREDENTIALS=/run/secrets/tca/application.creds` and
-`ORDERS_NATS__CERTIFICATE_AUTHORITY=/run/secrets/tca/ca.pem`. A missing or
-unknown discriminator, an untagged list, an empty collection, a hostless URL, a
-plaintext `nats://` or `ws://` URL, a URL outside the selected alternative, a URL
-with userinfo or a reference to a missing file fails configuration construction.
-URLs are native URL values, so equivalent spellings denote the same endpoint, IPv6
-hosts are admitted, and the client applies its own default ports. The constituent
-types are exported from `type_construction.nats`.
+Declaring `broker` as a `NatsResource` selects the integration and brings in its `connection` field of type `NatsConnection`. Inside the [development container](#local-development), these values configure it for the local NATS server.
 
-`NatsResource` is the `Resource[NatsBroker]` specialization: its `connection`
-field is a `NatsConnection`, and an application declares it as a settings field,
-so deployment supplies it through the same nested variables, for example
-`ORDERS_BROKER__CONNECTION__SERVERS='{"transport":"tcp","urls":["tls://nats:4222"]}'`
-with `ORDERS_BROKER__CONNECTION__CREDENTIALS` and
-`ORDERS_BROKER__CONNECTION__CERTIFICATE_AUTHORITY`. Its `bind` constructs a native
-`NatsBroker` from the connection's ordered URLs, a Python SSL context that requires
-and verifies the server certificate and hostname against the referenced
-authorities only, and the TLS handshake before any protocol exchange on TCP, then
-registers the broker with the owning FastStream runtime and returns it. Binding
-reads the credentials file once and hands that snapshot to FastStream's
-`NatsCredentials.from_raw`, which rejects content lacking the JWT or seed markers
-before any connection is attempted; the snapshot lives in the native security
-object, not in the model, and later changes to the file do not affect the
-realized broker. Declaring or constructing a resource reads no credential and
-opens no connection. The native client signs the server's nonce with the NKey and
-the NATS server authenticates and authorizes each operation; the application
-identity holds least-privilege permissions, and provisioning uses a separate
-identity. Handlers registered on the broker receive it, its nats-py `Client` and
-its `JetStreamContext` through FastStream's native broker context.
+```sh
+export ORDERS_BROKER__CONNECTION__SERVERS='{"transport":"tcp","urls":["tls://nats:4222"]}'
+export ORDERS_BROKER__CONNECTION__CREDENTIALS=/run/secrets/tca/application.creds
+export ORDERS_BROKER__CONNECTION__CERTIFICATE_AUTHORITY=/run/secrets/tca/ca.pem
+```
 
-Development runs a secured NATS server from `compose.yaml`. `just secrets`
-generates the certificates, operator credentials and server configuration under
-`TCA_SECRETS` (default `~/.local/state/tca/secrets`), outside the repository tree,
-partitioned by consumer: the application container mounts `application/` read
-only at `/run/secrets/tca`, the NATS container mounts `server/` read only, and
-`provisioning/` (setup credentials and signing keys) is mounted nowhere. Repeated
-`just secrets` preserves existing complete material; incomplete material fails
-without changes. `just reset` removes the Compose project's containers and its
-JetStream volume and generates new identities, because data persisted under the
-previous account cannot be reached by the new one. The test suite generates its
-own disposable material, servers and Compose project, and requires `docker`,
-`openssl` and the environment's `just` on the host.
+Constructing `OrdersSettings()` validates the server pool and checks that both files exist. It reads no credential contents and opens no connection. Pydantic uses the required `transport` discriminator to select one of two nonempty, ordered server pools.
 
-Remaining application constructs, shared startup and native execution
-integrations are not yet implemented.
-The product definition and architectural contract are maintained in the
-[TCA repository](https://github.com/kylejtobin/tca).
+| Transport | Pool | Example `servers` value |
+| --- | --- | --- |
+| TLS-first TCP | `TcpPool` | `{"transport":"tcp","urls":["tls://nats:4222"]}` |
+| Secure WebSocket | `WebSocketPool` | `{"transport":"websocket","urls":["wss://nats:8443"]}` |
+
+Each pool holds a named collection (`TcpServers` or `WebSocketServers`) of URL values (`TcpUrl` or `WebSocketUrl`). Pydantic’s `AnyUrl` parses and normalizes each endpoint. The contract requires a host, rejects embedded credentials and enforces the selected scheme. The native client applies its default ports.
+
+Settings and NATS models set `hide_input_in_errors=True` for displayed validation errors. For structured diagnostics, `type_construction.diagnostics.problems(error)` returns a tuple of `Problem` values with each error’s location, kind and message. Pydantic’s default `ValidationError.errors()` can include rejected input and exception context.
+
+## How the binding works
+
+The integration’s `NatsResource.bind(owner)` reads the referenced credentials once and passes that snapshot to FastStream’s `NatsCredentials.from_raw`. Missing JWT or seed markers fail before registration. A change to the credentials file takes effect on the next binding.
+
+Each binding registers a new native `NatsBroker` with its FastStream owner. Uses of one broker share its clients. Binding equal settings again creates a distinct broker, even in the same runtime. FastStream can inject the broker, the nats-py `Client` and the `JetStreamContext` into integration handlers.
+
+FastStream startup opens the connection. The client verifies the server certificate and hostname against the supplied CA bundle. TCP requires a server configured for TLS-first. The client signs the server’s challenge with its NKey. NATS authenticates the identity and enforces permissions on each operation.
+
+## Local development
+
+From the repository root, use Python 3.14+, uv, OpenSSL and Docker with Compose.
+
+```sh
+uv sync --locked --all-packages --extra nats
+uv run just secrets
+uv run just build
+uv run just shell
+```
+
+The shell runs in the development container alongside persistent, JetStream-enabled NATS. The server is reachable at `tls://nats:4222` and `wss://nats:8443` inside Compose. From the host, use `localhost` with the same schemes and ports.
+
+`just secrets` creates development certificates, credentials and server configuration under `TCA_SECRETS` (default `~/.local/state/tca/secrets`). Keep this directory outside the checkout. Of the generated files, the development container sees only `application/` at `/run/secrets/tca`, and NATS sees only `server/`. Both mounts are read-only. Neither service receives provisioning credentials or signing keys.
+
+Repeated setup preserves complete material and stops if files are missing. **`just reset` deletes the Compose project’s containers, its JetStream volume and the configured secrets directory, then generates new identities.** A new account cannot access the previous account’s persisted data.
+
+Run `uv run just check` on the host for the full suite. Tests create their own disposable credentials, servers and Compose project.
